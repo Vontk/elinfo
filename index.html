@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌱 Cultivo Controlado</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        /* ================================================================
+           RESET & VARIABLES
+        ================================================================ */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:           #f0f4f0;
+            --card:         #ffffff;
+            --accent:       #2d7a2d;
+            --accent-dark:  #1f5c1f;
+            --text:         #1a1a1a;
+            --muted:        #6b7280;
+            --shadow:       0 2px 12px rgba(0,0,0,0.08);
+            --radius:       12px;
+            --green:        #16a34a;
+            --yellow:       #d97706;
+            --red:          #dc2626;
+            --gray:         #9ca3af;
+            --trans:        0.3s ease;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+
+        /* ================================================================
+           BANNER MOCK
+        ================================================================ */
+        #mock-banner {
+            background: #fef3c7;
+            border-bottom: 2px solid #f59e0b;
+            color: #78350f;
+            text-align: center;
+            padding: 8px 16px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        /* ================================================================
+           HEADER
+        ================================================================ */
+        header {
+            background: var(--accent);
+            color: #fff;
+            padding: 13px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+        }
+
+        .header-logo { font-size: 1.2rem; font-weight: 800; }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .status-badge {
+            padding: 4px 11px;
+            border-radius: 20px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            transition: background var(--trans);
+        }
+        .status-badge.active   { background: #22c55e; }
+        .status-badge.inactive { background: #ef4444; }
+        .status-badge.no-data  { background: rgba(255,255,255,0.3); }
+
+        #last-update { font-size: 0.78rem; opacity: 0.85; }
+
+        .api-dot {
+            width: 9px; height: 9px;
+            border-radius: 50%;
+            background: var(--gray);
+            transition: background var(--trans);
+        }
+        .api-dot.ok    { background: #22c55e; }
+        .api-dot.error { background: #ef4444; }
+
+        /* ================================================================
+           LAYOUT
+        ================================================================ */
+        main {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 20px 16px 36px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 20px;
+        }
+
+        .section-title {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--bg);
+        }
+
+        /* ================================================================
+           SECCIÓN 1 — SENSOR CARDS
+        ================================================================ */
+        .sensor-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        @media (min-width: 600px) {
+            .sensor-grid { grid-template-columns: repeat(4, 1fr); }
+        }
+
+        .sensor-card {
+            background: var(--bg);
+            border-radius: 10px;
+            padding: 14px 16px;
+            border-left: 4px solid var(--gray);
+            transition: border-color var(--trans);
+        }
+        .sensor-card.green  { border-left-color: var(--green); }
+        .sensor-card.yellow { border-left-color: var(--yellow); }
+        .sensor-card.red    { border-left-color: var(--red); }
+
+        .sc-label {
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 6px;
+        }
+        .sc-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            line-height: 1;
+            margin-bottom: 6px;
+            transition: color var(--trans);
+        }
+        .sc-target { font-size: 0.72rem; color: var(--muted); }
+
+        /* ================================================================
+           SECCIÓN 2 — ACTUADORES
+        ================================================================ */
+        .act-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+        .act-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 7px 13px;
+            border-radius: 20px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            transition: background var(--trans), color var(--trans);
+        }
+        .act-badge.on      { background: #dcfce7; color: #15803d; }
+        .act-badge.off     { background: #f3f4f6; color: #6b7280; }
+        .act-badge.cooling { background: #dbeafe; color: #1d4ed8; }
+        .act-badge.heating { background: #fee2e2; color: #b91c1c; }
+
+        /* ================================================================
+           SECCIÓN 3 — GRÁFICOS
+        ================================================================ */
+        .chart-label {
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+        .chart-wrap {
+            position: relative;
+            height: 220px;
+            margin-bottom: 20px;
+        }
+        .chart-wrap:last-child { margin-bottom: 0; }
+
+        /* ================================================================
+           SECCIÓN 4 — CÁMARA
+        ================================================================ */
+        .photo-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #photo-img {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 8px;
+            object-fit: cover;
+            box-shadow: var(--shadow);
+        }
+
+        .photo-placeholder {
+            width: 100%;
+            max-width: 480px;
+            height: 180px;
+            background: var(--bg);
+            border-radius: 10px;
+            border: 2px dashed #d1d5db;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+        .photo-placeholder .ph-icon { font-size: 2.4rem; }
+
+        #photo-info { font-size: 0.76rem; color: var(--muted); }
+
+        /* ================================================================
+           SECCIÓN 5 — BIBLIOTECA DE CULTIVOS
+        ================================================================ */
+        .crop-step { margin-bottom: 14px; }
+        .crop-step:last-child { margin-bottom: 0; }
+
+        .crop-select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            background: #fff;
+            color: var(--text);
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+        .crop-select:focus { outline: none; border-color: var(--accent); }
+
+        .stage-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+        .btn-stage {
+            padding: 8px 18px;
+            border: 2px solid var(--accent);
+            background: #fff;
+            color: var(--accent);
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .btn-stage:hover,
+        .btn-stage.active { background: var(--accent); color: #fff; }
+
+        .setpoints-panel {
+            background: var(--bg);
+            border-radius: 10px;
+            padding: 16px;
+        }
+
+        .sp-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        @media (min-width: 480px) { .sp-grid { grid-template-columns: repeat(4, 1fr); } }
+
+        .sp-item {
+            background: #fff;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+        }
+        .sp-item-label {
+            font-size: 0.66rem;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+        .sp-item-value {
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: var(--accent);
+        }
+
+        .sp-description {
+            font-size: 0.84rem;
+            color: var(--muted);
+            font-style: italic;
+            margin-bottom: 14px;
+            line-height: 1.4;
+        }
+
+        /* Sub-tabs biblioteca */
+        .lib-tabs {
+            display: flex;
+            margin-bottom: 18px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 2px solid var(--accent);
+        }
+        .lib-tab {
+            flex: 1;
+            padding: 9px 16px;
+            background: #fff;
+            border: none;
+            color: var(--accent);
+            font-size: 0.875rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .lib-tab + .lib-tab { border-left: 2px solid var(--accent); }
+        .lib-tab.active { background: var(--accent); color: #fff; }
+
+        /* Formulario crear preset */
+        .preset-form { display: flex; flex-direction: column; gap: 14px; }
+        .preset-form-group { display: flex; flex-direction: column; gap: 5px; }
+        .preset-form-group label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .preset-form-group input[type="text"],
+        .preset-form-group input[type="number"],
+        .preset-form-group input[type="time"],
+        .preset-form-group textarea {
+            padding: 9px 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            background: #fff;
+            color: var(--text);
+            transition: border-color 0.2s;
+        }
+        .preset-form-group input:focus,
+        .preset-form-group textarea:focus { outline: none; border-color: var(--accent); }
+        .preset-form-group textarea { resize: vertical; min-height: 70px; }
+        .range-num { display: flex; align-items: center; gap: 10px; }
+        .range-num input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+        .range-num input[type="number"] {
+            width: 65px;
+            padding: 6px 8px;
+            border: 2px solid #e5e7eb;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-family: inherit;
+            text-align: center;
+        }
+        .range-num input[type="number"]:focus { outline: none; border-color: var(--accent); }
+        /* Toggle switch estilo iOS */
+        .toggle-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .toggle-input { display: none; }
+        .toggle-label {
+            position: relative;
+            display: inline-block;
+            width: 48px;
+            height: 26px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .toggle-label::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: #d1d5db;
+            border-radius: 13px;
+            transition: background 0.2s;
+        }
+        .toggle-label::after {
+            content: '';
+            position: absolute;
+            top: 3px; left: 3px;
+            width: 20px; height: 20px;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+        .toggle-input:checked + .toggle-label::before { background: #16a34a; }
+        .toggle-input:checked + .toggle-label::after  { transform: translateX(22px); }
+        .toggle-status { font-size: 0.88rem; font-weight: 600; color: var(--muted); }
+
+        /* Panel detalle: horario de luz y eliminar preset */
+        .sp-luz {
+            font-size: 0.84rem;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+        .btn-delete-preset {
+            width: 100%;
+            padding: 10px;
+            background: var(--red);
+            color: #fff;
+            border: none;
+            border-radius: 9px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            margin-bottom: 10px;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .btn-delete-preset:hover  { background: #b91c1c; }
+        .btn-delete-preset:active { transform: scale(0.98); }
+
+        /* ================================================================
+           BOTONES COMPARTIDOS
+        ================================================================ */
+        .btn-apply {
+            width: 100%;
+            padding: 13px;
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 9px;
+            font-size: 1rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .btn-apply:hover    { background: var(--accent-dark); }
+        .btn-apply:active   { transform: scale(0.98); }
+        .btn-apply:disabled { background: var(--gray); cursor: not-allowed; transform: none; }
+
+        .btn-ghost {
+            padding: 6px 14px;
+            border: 2px solid var(--accent);
+            background: #fff;
+            color: var(--accent);
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .btn-ghost:hover { background: var(--accent); color: #fff; }
+
+        /* ================================================================
+           TOASTS
+        ================================================================ */
+        #toast-wrap {
+            position: fixed;
+            bottom: 20px;
+            right: 16px;
+            display: flex;
+            flex-direction: column-reverse;
+            gap: 8px;
+            z-index: 999;
+            pointer-events: none;
+        }
+
+        .toast {
+            padding: 11px 18px;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 0.84rem;
+            font-weight: 600;
+            max-width: 330px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+            pointer-events: auto;
+            animation: toastIn 0.3s ease, toastOut 0.4s ease 3.6s forwards;
+        }
+        .toast.success { background: #15803d; }
+        .toast.error   { background: #b91c1c; }
+
+        @keyframes toastIn {
+            from { transform: translateY(16px); opacity: 0; }
+            to   { transform: translateY(0);    opacity: 1; }
+        }
+        @keyframes toastOut {
+            to { opacity: 0; }
+        }
+
+        /* ================================================================
+           FOOTER
+        ================================================================ */
+        footer {
+            text-align: center;
+            padding: 20px 16px;
+            font-size: 0.76rem;
+            color: var(--muted);
+            border-top: 1px solid #e5e7eb;
+        }
+
+        /* ================================================================
+           UTILIDADES
+        ================================================================ */
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<!-- Banner demo (visible solo cuando USE_MOCK_DATA = true) -->
+<div id="mock-banner" class="hidden">⚠️ Modo demo — datos simulados</div>
+
+<!-- ============================================================
+     HEADER
+     ============================================================ -->
+<header>
+    <div class="header-logo">🌱 Cultivo Controlado</div>
+    <div class="header-right">
+        <span id="status-badge" class="status-badge no-data">Sin datos</span>
+        <span id="last-update">—</span>
+        <!-- Dot de conectividad (solo en modo real) -->
+        <span id="api-dot" class="api-dot hidden" title="Estado de conexión API"></span>
+    </div>
+</header>
+
+<!-- ============================================================
+     CONTENIDO PRINCIPAL
+     ============================================================ -->
+<main>
+
+    <!-- SECCIÓN 1: Estado en vivo -->
+    <div class="card">
+        <div class="section-title">📡 Estado en vivo</div>
+        <div class="sensor-grid">
+
+            <div class="sensor-card" id="card-temp">
+                <div class="sc-label">Temperatura</div>
+                <div class="sc-value" id="val-temp">—</div>
+                <div class="sc-target" id="tgt-temp">Objetivo: —</div>
+            </div>
+
+            <div class="sensor-card" id="card-hum-air">
+                <div class="sc-label">Humedad Aire</div>
+                <div class="sc-value" id="val-hum-air">—</div>
+                <div class="sc-target" id="tgt-hum-air">Objetivo: —</div>
+            </div>
+
+            <div class="sensor-card" id="card-hum-soil">
+                <div class="sc-label">Humedad Suelo</div>
+                <div class="sc-value" id="val-hum-soil">—</div>
+                <div class="sc-target" id="tgt-hum-soil">Objetivo: —</div>
+            </div>
+
+            <div class="sensor-card" id="card-air-ppm">
+                <div class="sc-label">Calidad Aire</div>
+                <div class="sc-value" id="val-air-ppm">—</div>
+                <div class="sc-target">CO₂ / partículas</div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- SECCIÓN 2: Actuadores -->
+    <div class="card">
+        <div class="section-title">⚙️ Actuadores</div>
+        <div class="act-row">
+            <span class="act-badge" id="act-peltier">🌡️ Peltier: —</span>
+            <span class="act-badge" id="act-pump">💧 Bomba: —</span>
+            <span class="act-badge" id="act-humidifier">💨 Humidificador: —</span>
+            <span class="act-badge" id="act-fans">🌀 Ventiladores: —</span>
+            <span class="act-badge" id="act-led">💡 LED: —</span>
+        </div>
+    </div>
+
+    <!-- SECCIÓN 3: Gráficos -->
+    <div class="card">
+        <div class="section-title">📈 Historial (últimos 100 registros)</div>
+
+        <div class="chart-label">Temperatura (°C)</div>
+        <div class="chart-wrap">
+            <canvas id="chart-temp"></canvas>
+        </div>
+
+        <div class="chart-label">Humedad (%)</div>
+        <div class="chart-wrap">
+            <canvas id="chart-hum"></canvas>
+        </div>
+    </div>
+
+    <!-- SECCIÓN 4: Cámara -->
+    <div class="card">
+        <div class="section-title">📷 Última foto del cultivo</div>
+        <div class="photo-area">
+            <div id="photo-placeholder" class="photo-placeholder">
+                <span class="ph-icon">📷</span>
+                <span>Sin fotos disponibles aún</span>
+            </div>
+            <img id="photo-img" class="hidden" src="" alt="Foto del cultivo">
+            <div id="photo-info">—</div>
+            <button class="btn-ghost" onclick="manualRefreshPhoto()">↺ Actualizar foto</button>
+        </div>
+    </div>
+
+    <!-- SECCIÓN 5: Biblioteca de cultivos -->
+    <div class="card">
+        <div class="section-title">🌿 Biblioteca de Cultivos</div>
+
+        <!-- Sub-tabs -->
+        <div class="lib-tabs">
+            <button class="lib-tab active" id="lib-tab-btn-ver"    onclick="showLibTab('ver')">Ver presets</button>
+            <button class="lib-tab"        id="lib-tab-btn-crear"  onclick="showLibTab('crear')">Crear preset</button>
+        </div>
+
+        <!-- ── Sub-tab: VER PRESETS ── -->
+        <div id="lib-panel-ver">
+
+            <!-- Paso 1: Dropdown de cultivo -->
+            <div class="crop-step">
+                <select id="crop-select" class="crop-select" onchange="onCropChange()">
+                    <option value="">— Elegir cultivo —</option>
+                </select>
+            </div>
+
+            <!-- Paso 2: Botones de etapa (aparece al elegir cultivo) -->
+            <div id="stage-step" class="crop-step hidden">
+                <div class="stage-btns" id="stage-btns"></div>
+            </div>
+
+            <!-- Paso 3 + 4: Panel de setpoints y botón aplicar -->
+            <div id="setpoints-step" class="crop-step hidden">
+                <div class="setpoints-panel">
+                    <div class="sp-grid">
+                        <div class="sp-item">
+                            <div class="sp-item-label">Temp objetivo</div>
+                            <div class="sp-item-value" id="sp-temp">—</div>
+                        </div>
+                        <div class="sp-item">
+                            <div class="sp-item-label">Hum. aire</div>
+                            <div class="sp-item-value" id="sp-hum-air">—</div>
+                        </div>
+                        <div class="sp-item">
+                            <div class="sp-item-label">Hum. suelo</div>
+                            <div class="sp-item-value" id="sp-hum-soil">—</div>
+                        </div>
+                        <div class="sp-item">
+                            <div class="sp-item-label">Luz LED</div>
+                            <div class="sp-item-value" id="sp-led">—</div>
+                        </div>
+                    </div>
+                    <p class="sp-luz" id="sp-luz">—</p>
+                    <p class="sp-description" id="sp-desc">—</p>
+                    <button id="btn-delete-preset" class="btn-delete-preset hidden" onclick="deletePreset()">
+                        🗑 Eliminar preset
+                    </button>
+                    <button class="btn-apply" id="btn-apply" onclick="applySetpoints()">
+                        ✓ Aplicar estos setpoints
+                    </button>
+                </div>
+            </div>
+
+        </div><!-- /lib-panel-ver -->
+
+        <!-- ── Sub-tab: CREAR PRESET ── -->
+        <div id="lib-panel-crear" class="hidden">
+            <div class="preset-form">
+
+                <div class="preset-form-group">
+                    <label for="pf-name">Nombre del preset</label>
+                    <input type="text" id="pf-name" placeholder="Ej: Mi Tomate">
+                </div>
+
+                <div class="preset-form-group">
+                    <label for="pf-temp">Temperatura objetivo (°C)</label>
+                    <input type="number" id="pf-temp" min="15" max="35" step="0.5" value="24">
+                </div>
+
+                <div class="preset-form-group">
+                    <label>Humedad aire objetivo (%)</label>
+                    <div class="range-num">
+                        <input type="range"  id="pf-hum-air"     min="0" max="100" value="60"
+                               oninput="syncRange('pf-hum-air','pf-hum-air-num')">
+                        <input type="number" id="pf-hum-air-num" min="0" max="100" value="60"
+                               oninput="syncNum('pf-hum-air','pf-hum-air-num')">
+                    </div>
+                </div>
+
+                <div class="preset-form-group">
+                    <label>Humedad suelo objetivo (%)</label>
+                    <div class="range-num">
+                        <input type="range"  id="pf-hum-soil"     min="0" max="100" value="50"
+                               oninput="syncRange('pf-hum-soil','pf-hum-soil-num')">
+                        <input type="number" id="pf-hum-soil-num" min="0" max="100" value="50"
+                               oninput="syncNum('pf-hum-soil','pf-hum-soil-num')">
+                    </div>
+                </div>
+
+                <div class="preset-form-group">
+                    <label>Luz LED</label>
+                    <div class="toggle-wrap">
+                        <input type="checkbox" id="pf-led-toggle" class="toggle-input" checked
+                               onchange="updateToggleStatus()">
+                        <label for="pf-led-toggle" class="toggle-label"></label>
+                        <span id="pf-led-status" class="toggle-status">Encendida</span>
+                    </div>
+                </div>
+
+                <div class="preset-form-group">
+                    <label for="pf-luz-desde">Hora inicio luz</label>
+                    <input type="time" id="pf-luz-desde" value="06:00">
+                </div>
+
+                <div class="preset-form-group">
+                    <label for="pf-luz-hasta">Hora fin luz</label>
+                    <input type="time" id="pf-luz-hasta" value="22:00">
+                </div>
+
+                <div class="preset-form-group">
+                    <label for="pf-desc">Descripción (opcional)</label>
+                    <textarea id="pf-desc" placeholder="Notas sobre este preset…"></textarea>
+                </div>
+
+                <button class="btn-apply" onclick="guardarPreset()">Guardar preset</button>
+
+            </div>
+        </div><!-- /lib-panel-crear -->
+
+    </div>
+
+</main>
+
+<footer>Ambiente Controlado · Electrónica Informática · Universidad Austral</footer>
+
+<div id="toast-wrap"></div>
+
+<!-- ============================================================
+     JAVASCRIPT
+     ============================================================ -->
+<script>
+'use strict';
+
+/* ================================================================
+   CONFIGURACIÓN
+================================================================ */
+const USE_MOCK_DATA       = false;
+const API_BASE_URL        = "https://ns1pav67l5.execute-api.us-east-1.amazonaws.com/prod";
+const THING_NAME          = "cultivo-esp32";
+const REFRESH_READINGS_MS = 10_000;         // 10 s → cards y actuadores
+const REFRESH_CHARTS_MS   = 30_000;         // 30 s → gráficos
+const REFRESH_PHOTO_MS    = 300_000;        // 5 min → foto
+
+/* ================================================================
+   UTILIDADES PURAS
+   (declaradas con function para hoisting — disponibles en los mocks)
+================================================================ */
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function round1(v)        { return Math.round(v * 10) / 10; }
+
+/** Unix seconds → "HH:MM" en zona horaria local del browser */
+function tsToHHMM(unix) {
+    return new Date(unix * 1000).toLocaleTimeString('es-AR', {
+        hour: '2-digit', minute: '2-digit'
+    });
+}
+
+/** Devuelve "hace X segundos/minutos/horas" */
+function elapsedSec(unix) {
+    const s = Math.round(Date.now() / 1000 - unix);
+    if (s <   60) return `hace ${s} segundo${s !== 1 ? 's' : ''}`;
+    if (s < 3600) { const m = Math.floor(s / 60);   return `hace ${m} minuto${m !== 1 ? 's' : ''}`; }
+    const h = Math.floor(s / 3600); return `hace ${h} hora${h !== 1 ? 's' : ''}`;
+}
+
+function elapsedMin(unix) {
+    const m = Math.round((Date.now() / 1000 - unix) / 60);
+    if (m <  1) return 'hace menos de 1 minuto';
+    if (m < 60) return `hace ${m} minuto${m !== 1 ? 's' : ''}`;
+    const h = Math.floor(m / 60); return `hace ${h} hora${h !== 1 ? 's' : ''}`;
+}
+
+const STAGE_NAMES = {
+    germinacion: 'Germinación', vegetativo: 'Vegetativo', floracion: 'Floración',
+    crecimiento: 'Crecimiento', cosecha: 'Cosecha'
+};
+const CROP_NAMES = {
+    tomate: 'Tomate', lechuga: 'Lechuga', albahaca: 'Albahaca',
+    'mis presets': 'Mis presets'
+};
+
+function friendly(map, key) {
+    return map[key] ?? (key.charAt(0).toUpperCase() + key.slice(1));
+}
+
+/** Para etapas de "mis presets", convierte "mi_tomate" → "Mi tomate" */
+function stageDisplayName(crop, stage) {
+    if (crop === 'mis presets') {
+        return stage.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
+    }
+    return friendly(STAGE_NAMES, stage);
+}
+
+/* ================================================================
+   DATOS MOCK
+   Estructura idéntica a lo que devolvería la API real.
+   index 0 = lectura más reciente (timestamp = ahora),
+   index 99 = la más antigua (hace ~100 minutos).
+================================================================ */
+const mockReadings = (() => {
+    const now = Date.now() / 1000;
+    const out = [];
+    /* Estado inicial del random walk */
+    let t = 24.5, ha = 63, hs = 45, ppm = 800;
+
+    for (let i = 0; i < 100; i++) {
+        /* Random walk con límites para simular variación realista */
+        t   = clamp(t   + (Math.random() - 0.5) * 0.4,  22,   27);
+        ha  = clamp(ha  + (Math.random() - 0.5) * 1.2,  55,   70);
+        hs  = clamp(hs  + (Math.random() - 0.5) * 0.6,  35,   55);
+        ppm = clamp(ppm + (Math.random() - 0.5) * 30,  600, 1000);
+
+        out.push({
+            thingName:      THING_NAME,
+            timestamp:      now - i * 60,           // 1 lectura por minuto hacia atrás
+            temp:           round1(t),
+            hum_air:        round1(ha),
+            hum_soil:       round1(hs),
+            air_ppm:        Math.round(ppm),
+            peltier_state:  t > 25 ? 'cooling' : 'heating',
+            pump:           hs < 41,
+            humidifier:     ha < 61,
+            fan1:           true,
+            fan2:           true,
+            led_on:         true,
+            led_brightness: 80,
+            system_enabled: true
+        });
+    }
+    return out;
+})();
+
+const mockCrops = {
+    tomate:        ['germinacion', 'vegetativo', 'floracion'],
+    lechuga:       ['germinacion', 'crecimiento', 'cosecha'],
+    albahaca:      ['germinacion', 'crecimiento'],
+    'mis presets': ['preset_demo']
+};
+
+/* Setpoints por cultivo/etapa — misma forma que respondería GET /crops/{tipo}/{etapa} */
+const mockCropStages = {
+    'tomate/germinacion': {
+        cropType: 'tomate', stage: 'germinacion',
+        temp_target: 22, hum_air_target: 80, hum_soil_target: 70,
+        led_on: true, led_brightness: 40,
+        luz_desde: '06:00', luz_hasta: '22:00',
+        description: 'Sustrato húmedo, temperatura estable, luz suave'
+    },
+    'tomate/vegetativo': {
+        cropType: 'tomate', stage: 'vegetativo',
+        temp_target: 24, hum_air_target: 65, hum_soil_target: 55,
+        led_on: true, led_brightness: 75,
+        luz_desde: '06:00', luz_hasta: '22:00',
+        description: 'Mayor intensidad lumínica, buena aireación, riego moderado'
+    },
+    'tomate/floracion': {
+        cropType: 'tomate', stage: 'floracion',
+        temp_target: 23, hum_air_target: 60, hum_soil_target: 50,
+        led_on: true, led_brightness: 90,
+        luz_desde: '06:00', luz_hasta: '22:00',
+        description: 'Luz intensa, temperatura controlada, menor humedad relativa'
+    },
+    'lechuga/germinacion': {
+        cropType: 'lechuga', stage: 'germinacion',
+        temp_target: 20, hum_air_target: 85, hum_soil_target: 75,
+        led_on: true, led_brightness: 30,
+        luz_desde: '06:00', luz_hasta: '22:00',
+        description: 'Alta humedad, temperatura fresca, luz muy tenue'
+    },
+    'lechuga/crecimiento': {
+        cropType: 'lechuga', stage: 'crecimiento',
+        temp_target: 20, hum_air_target: 70, hum_soil_target: 60,
+        led_on: true, led_brightness: 65,
+        luz_desde: '06:00', luz_hasta: '22:00',
+        description: 'Temperatura baja, riego moderado, buena ventilación'
+    },
+    'lechuga/cosecha': {
+        cropType: 'lechuga', stage: 'cosecha',
+        temp_target: 18, hum_air_target: 65, hum_soil_target: 55,
+        led_on: true, led_brightness: 50,
+        luz_desde: '06:00', luz_hasta: '22:00',
+        description: 'Reducir temperatura y riego 2–3 días antes de cosechar'
+    },
+    'albahaca/germinacion': {
+        cropType: 'albahaca', stage: 'germinacion',
+        temp_target: 24, hum_air_target: 80, hum_soil_target: 70,
+        led_on: true, led_brightness: 35,
+        luz_desde: '06:00', luz_hasta: '22:00',
+        description: 'Calor y humedad constante, luz suave para germinar'
+    },
+    'albahaca/crecimiento': {
+        cropType: 'albahaca', stage: 'crecimiento',
+        temp_target: 25, hum_air_target: 60, hum_soil_target: 50,
+        led_on: true, led_brightness: 85,
+        luz_desde: '06:00', luz_hasta: '22:00',
+        description: 'Alta luminosidad, temperatura cálida, riego al secar la capa superior'
+    },
+    'mis presets/preset_demo': {
+        cropType: 'mis presets', stage: 'preset_demo',
+        temp_target: 24, hum_air_target: 65, hum_soil_target: 50,
+        led_on: true, led_brightness: 75,
+        luz_desde: '07:00', luz_hasta: '21:00',
+        description: 'Mi configuración de prueba'
+    }
+};
+
+/* Simula que todavía no hay foto disponible */
+const mockPhoto = { url: null, timestamp: null };
+
+/* ================================================================
+   ESTADO DE LA APLICACIÓN
+================================================================ */
+let setpoints        = { temp_target: null, hum_air_target: null, hum_soil_target: null };
+let lastReadingTs    = null;
+let cropsData        = {};
+let selectedCrop     = null;
+let selectedStage    = null;
+let activeStageBtn   = null;
+let pendingStageData = null;   // etapa seleccionada pero no aplicada aún
+let chartTemp        = null;
+let chartHum         = null;
+
+/* ================================================================
+   CAPA DE DATOS (mock ↔ API real — misma interfaz en ambos modos)
+================================================================ */
+
+async function apiGetReadings(n = 100) {
+    if (USE_MOCK_DATA) return mockReadings.slice(0, n);
+    const res = await fetch(`${API_BASE_URL}/readings?n=${n}&thing=${THING_NAME}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+}
+
+async function apiGetCrops() {
+    if (USE_MOCK_DATA) return { ...mockCrops };
+    const res = await fetch(`${API_BASE_URL}/crops`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+}
+
+async function apiGetCropStage(crop, stage) {
+    if (USE_MOCK_DATA) return mockCropStages[`${crop}/${stage}`] ?? null;
+    const res = await fetch(`${API_BASE_URL}/crops/${crop}/${stage}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+}
+
+async function apiActivateCropStage(crop, stage) {
+    if (USE_MOCK_DATA) {
+        /* Simula latencia de red + procesamiento del ESP32 */
+        await new Promise(r => setTimeout(r, 1000));
+        return { ok: true };
+    }
+    const res = await fetch(`${API_BASE_URL}/crops/${crop}/${stage}/activate`, { method: 'POST' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+}
+
+async function apiGetPhoto() {
+    if (USE_MOCK_DATA) return { ...mockPhoto };
+    const res = await fetch(`${API_BASE_URL}/photo/latest`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+}
+
+async function apiCreatePreset(body) {
+    if (USE_MOCK_DATA) {
+        const { stage } = body;
+        if (!mockCrops['mis presets']) mockCrops['mis presets'] = [];
+        if (!mockCrops['mis presets'].includes(stage)) mockCrops['mis presets'].push(stage);
+        mockCropStages[`mis presets/${stage}`] = { ...body };
+        return { ok: true };
+    }
+    const res = await fetch(`${API_BASE_URL}/crops`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+}
+
+async function apiDeletePreset(cropType, stage) {
+    if (USE_MOCK_DATA) {
+        const list = mockCrops[cropType];
+        if (list) {
+            const idx = list.indexOf(stage);
+            if (idx !== -1) list.splice(idx, 1);
+        }
+        delete mockCropStages[`${cropType}/${stage}`];
+        return { ok: true };
+    }
+    const res = await fetch(
+        `${API_BASE_URL}/crops/${encodeURIComponent(cropType)}/${encodeURIComponent(stage)}`,
+        { method: 'DELETE' }
+    );
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+}
+
+/* ================================================================
+   TOAST
+================================================================ */
+function showToast(msg, type = 'success') {
+    const el       = document.createElement('div');
+    el.className   = `toast ${type}`;
+    el.textContent = msg;
+    document.getElementById('toast-wrap').appendChild(el);
+    setTimeout(() => el.remove(), 4300);
+}
+
+/* ================================================================
+   UI — HEADER
+================================================================ */
+function renderHeader(reading) {
+    const badge = document.getElementById('status-badge');
+    if (!reading) {
+        badge.textContent = 'Sin datos';
+        badge.className   = 'status-badge no-data';
+        return;
+    }
+    badge.textContent = reading.system_enabled ? 'Activo' : 'Apagado';
+    badge.className   = `status-badge ${reading.system_enabled ? 'active' : 'inactive'}`;
+}
+
+/** Actualiza "Última lectura: hace X segundos" cada segundo */
+function startLastUpdateClock() {
+    setInterval(() => {
+        if (lastReadingTs === null) return;
+        document.getElementById('last-update').textContent =
+            `Última lectura: ${elapsedSec(lastReadingTs)}`;
+    }, 1000);
+}
+
+/* ================================================================
+   UI — SENSOR CARDS
+================================================================ */
+function cardColor(diff, greenThresh, yellowThresh) {
+    return diff < greenThresh ? 'green' : diff < yellowThresh ? 'yellow' : 'red';
+}
+
+function renderSensorCards(r) {
+    const { temp, hum_air, hum_soil, air_ppm }               = r;
+    const { temp_target: tt, hum_air_target: hat, hum_soil_target: hst } = setpoints;
+
+    /* Temperatura */
+    document.getElementById('val-temp').textContent = `${temp}°C`;
+    const ct = document.getElementById('card-temp');
+    if (tt !== null) {
+        document.getElementById('tgt-temp').textContent = `Objetivo: ${tt}°C`;
+        ct.className = `sensor-card ${cardColor(Math.abs(temp - tt), 2, 4)}`;
+    } else {
+        document.getElementById('tgt-temp').textContent = 'Objetivo: —';
+        ct.className = 'sensor-card';
+    }
+
+    /* Humedad aire */
+    document.getElementById('val-hum-air').textContent = `${hum_air}%`;
+    const ca = document.getElementById('card-hum-air');
+    if (hat !== null) {
+        document.getElementById('tgt-hum-air').textContent = `Objetivo: ${hat}%`;
+        ca.className = `sensor-card ${cardColor(Math.abs(hum_air - hat), 5, 10)}`;
+    } else {
+        document.getElementById('tgt-hum-air').textContent = 'Objetivo: —';
+        ca.className = 'sensor-card';
+    }
+
+    /* Humedad suelo */
+    document.getElementById('val-hum-soil').textContent = `${hum_soil}%`;
+    const cs = document.getElementById('card-hum-soil');
+    if (hst !== null) {
+        document.getElementById('tgt-hum-soil').textContent = `Objetivo: ${hst}%`;
+        cs.className = `sensor-card ${cardColor(Math.abs(hum_soil - hst), 5, 10)}`;
+    } else {
+        document.getElementById('tgt-hum-soil').textContent = 'Objetivo: —';
+        cs.className = 'sensor-card';
+    }
+
+    /* Calidad de aire — sin objetivo, color propio */
+    document.getElementById('val-air-ppm').textContent = `${air_ppm} PPM`;
+    const pColor = air_ppm < 800 ? 'green' : air_ppm < 1200 ? 'yellow' : 'red';
+    document.getElementById('card-air-ppm').className = `sensor-card ${pColor}`;
+}
+
+/* ================================================================
+   UI — ACTUADORES
+================================================================ */
+function renderActuators(r) {
+    const { peltier_state, pump, humidifier, fan1, fan2, led_on } = r;
+
+    /* Peltier */
+    const pe = document.getElementById('act-peltier');
+    if      (peltier_state === 'cooling') { pe.textContent = '🌡️ Peltier: Enfriando';  pe.className = 'act-badge cooling'; }
+    else if (peltier_state === 'heating') { pe.textContent = '🌡️ Peltier: Calentando'; pe.className = 'act-badge heating'; }
+    else                                  { pe.textContent = '🌡️ Peltier: Apagada';    pe.className = 'act-badge off';     }
+
+    /* Bomba */
+    const pu = document.getElementById('act-pump');
+    pu.textContent = `💧 Bomba: ${pump ? 'Activa' : 'Inactiva'}`;
+    pu.className   = `act-badge ${pump ? 'on' : 'off'}`;
+
+    /* Humidificador */
+    const hu = document.getElementById('act-humidifier');
+    hu.textContent = `💨 Humidificador: ${humidifier ? 'Activo' : 'Inactivo'}`;
+    hu.className   = `act-badge ${humidifier ? 'on' : 'off'}`;
+
+    /* Ventiladores — activos si cualquiera de los dos está encendido */
+    const fa = document.getElementById('act-fans');
+    const fOn = fan1 || fan2;
+    fa.textContent = `🌀 Ventiladores: ${fOn ? 'Activos' : 'Inactivos'}`;
+    fa.className   = `act-badge ${fOn ? 'on' : 'off'}`;
+
+    /* LED */
+    const le = document.getElementById('act-led');
+    le.textContent = `💡 LED: ${led_on ? 'Encendido' : 'Apagado'}`;
+    le.className   = `act-badge ${led_on ? 'on' : 'off'}`;
+}
+
+/* ================================================================
+   UI — GRÁFICOS
+================================================================ */
+function initCharts() {
+    const sharedOpts = {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 400 },
+        elements: { point: { radius: 1.5 } },
+        plugins: { legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 14 } } },
+        scales: { x: { ticks: { maxTicksLimit: 10, maxRotation: 0, font: { size: 10 } } } }
+    };
+
+    chartTemp = new Chart(document.getElementById('chart-temp'), {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [
+                {
+                    label: 'Temperatura (°C)',
+                    data: [],
+                    borderColor: '#f97316',
+                    backgroundColor: 'rgba(249,115,22,0.09)',
+                    fill: true, tension: 0.35, borderWidth: 2
+                },
+                {
+                    label: 'Objetivo',
+                    data: [],
+                    borderColor: '#f97316',
+                    borderDash: [6, 4],
+                    pointRadius: 0,
+                    borderWidth: 1.5,
+                    fill: false, tension: 0
+                }
+            ]
+        },
+        options: {
+            ...sharedOpts,
+            scales: {
+                ...sharedOpts.scales,
+                y: { title: { display: true, text: '°C', font: { size: 11 } } }
+            }
+        }
+    });
+
+    chartHum = new Chart(document.getElementById('chart-hum'), {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [
+                {
+                    label: 'Humedad aire (%)',
+                    data: [],
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59,130,246,0.09)',
+                    fill: true, tension: 0.35, borderWidth: 2
+                },
+                {
+                    label: 'Humedad suelo (%)',
+                    data: [],
+                    borderColor: '#22c55e',
+                    backgroundColor: 'rgba(34,197,94,0.09)',
+                    fill: true, tension: 0.35, borderWidth: 2
+                }
+            ]
+        },
+        options: {
+            ...sharedOpts,
+            scales: {
+                ...sharedOpts.scales,
+                y: { min: 0, max: 100, title: { display: true, text: '%', font: { size: 11 } } }
+            }
+        }
+    });
+}
+
+function renderCharts(readings) {
+    /* La API devuelve más reciente primero → invertir para eje X cronológico */
+    const asc    = [...readings].reverse();
+    const labels = asc.map(r => tsToHHMM(r.timestamp));
+
+    /* Temperatura + línea de objetivo (solo si hay setpoint activo) */
+    chartTemp.data.labels           = labels;
+    chartTemp.data.datasets[0].data = asc.map(r => r.temp);
+    chartTemp.data.datasets[1].data = setpoints.temp_target !== null
+        ? asc.map(() => setpoints.temp_target)
+        : [];
+    chartTemp.update('none');   /* 'none' = sin animación en refrescos automáticos */
+
+    /* Humedad aire y suelo */
+    chartHum.data.labels           = labels;
+    chartHum.data.datasets[0].data = asc.map(r => r.hum_air);
+    chartHum.data.datasets[1].data = asc.map(r => r.hum_soil);
+    chartHum.update('none');
+}
+
+/* ================================================================
+   UI — FOTO
+================================================================ */
+function renderPhoto(photo) {
+    const img  = document.getElementById('photo-img');
+    const ph   = document.getElementById('photo-placeholder');
+    const info = document.getElementById('photo-info');
+
+    if (photo.url) {
+        img.src = photo.url;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+        info.textContent = photo.timestamp
+            ? `Actualizado: ${elapsedMin(photo.timestamp)}`
+            : 'Actualizado: —';
+    } else {
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+        info.textContent = '—';
+    }
+}
+
+/* ================================================================
+   UI — BIBLIOTECA (sub-tabs)
+================================================================ */
+function showLibTab(tab) {
+    const isVer = tab === 'ver';
+    document.getElementById('lib-panel-ver').classList.toggle('hidden', !isVer);
+    document.getElementById('lib-panel-crear').classList.toggle('hidden', isVer);
+    document.getElementById('lib-tab-btn-ver').classList.toggle('active', isVer);
+    document.getElementById('lib-tab-btn-crear').classList.toggle('active', !isVer);
+}
+
+/* Range ↔ number sync */
+function syncRange(rangeId, numId) {
+    document.getElementById(numId).value = document.getElementById(rangeId).value;
+}
+function syncNum(rangeId, numId) {
+    document.getElementById(rangeId).value = document.getElementById(numId).value;
+}
+
+function updateToggleStatus() {
+    const on = document.getElementById('pf-led-toggle').checked;
+    document.getElementById('pf-led-status').textContent = on ? 'Encendida' : 'Apagada';
+}
+
+/** Guarda el formulario "Crear preset" */
+async function guardarPreset() {
+    const name = document.getElementById('pf-name').value.trim();
+    if (!name) { showToast('El nombre del preset es obligatorio', 'error'); return; }
+
+    const stage = name.toLowerCase().replace(/\s+/g, '_');
+    const body = {
+        cropType:       'mis presets',
+        stage,
+        temp_target:    parseFloat(document.getElementById('pf-temp').value),
+        hum_air_target: parseInt(document.getElementById('pf-hum-air').value),
+        hum_soil_target:parseInt(document.getElementById('pf-hum-soil').value),
+        led_on:         document.getElementById('pf-led-toggle').checked,
+        luz_desde:      document.getElementById('pf-luz-desde').value,
+        luz_hasta:      document.getElementById('pf-luz-hasta').value,
+        description:    document.getElementById('pf-desc').value.trim()
+    };
+
+    try {
+        await apiCreatePreset(body);
+        showToast("Preset guardado — aparece en 'Mis presets'");
+
+        /* Limpiar formulario */
+        document.getElementById('pf-name').value        = '';
+        document.getElementById('pf-temp').value        = '24';
+        document.getElementById('pf-hum-air').value     = '60';
+        document.getElementById('pf-hum-air-num').value = '60';
+        document.getElementById('pf-hum-soil').value    = '50';
+        document.getElementById('pf-hum-soil-num').value= '50';
+        document.getElementById('pf-led-toggle').checked = true;
+        document.getElementById('pf-luz-desde').value   = '06:00';
+        document.getElementById('pf-luz-hasta').value   = '22:00';
+        document.getElementById('pf-desc').value        = '';
+        updateToggleStatus();
+
+        /* Recargar select y cambiar a "Ver presets" */
+        await reloadCropsSelect();
+        showLibTab('ver');
+    } catch (err) {
+        showToast(`Error al guardar: ${err.message}`, 'error');
+    }
+}
+
+/** Elimina el preset actualmente seleccionado (solo para "mis presets") */
+async function deletePreset() {
+    if (!selectedCrop || !selectedStage) return;
+    const displayName = stageDisplayName(selectedCrop, selectedStage);
+    if (!window.confirm(`¿Eliminar el preset "${displayName}"?`)) return;
+
+    try {
+        await apiDeletePreset(selectedCrop, selectedStage);
+        showToast('Preset eliminado');
+
+        /* Ocultar paneles y resetear selección */
+        document.getElementById('setpoints-step').classList.add('hidden');
+        document.getElementById('stage-step').classList.add('hidden');
+        selectedCrop     = null;
+        selectedStage    = null;
+        pendingStageData = null;
+        activeStageBtn   = null;
+
+        await reloadCropsSelect();
+        document.getElementById('crop-select').value = '';
+    } catch (err) {
+        showToast(`Error al eliminar: ${err.message}`, 'error');
+    }
+}
+
+/* ================================================================
+   UI — BIBLIOTECA DE CULTIVOS (selección de etapa)
+================================================================ */
+async function reloadCropsSelect() {
+    cropsData = await apiGetCrops();
+    const sel = document.getElementById('crop-select');
+    /* Conservar solo el primer option (placeholder) */
+    while (sel.options.length > 1) sel.remove(1);
+    for (const key of Object.keys(cropsData)) {
+        const opt       = document.createElement('option');
+        opt.value       = key;
+        opt.textContent = friendly(CROP_NAMES, key);
+        sel.appendChild(opt);
+    }
+}
+
+async function loadCrops() {
+    await reloadCropsSelect();
+}
+
+function onCropChange() {
+    selectedCrop     = document.getElementById('crop-select').value || null;
+    selectedStage    = null;
+    pendingStageData = null;
+    if (activeStageBtn) { activeStageBtn.classList.remove('active'); activeStageBtn = null; }
+
+    document.getElementById('stage-step').classList.add('hidden');
+    document.getElementById('setpoints-step').classList.add('hidden');
+
+    if (!selectedCrop) return;
+
+    /* Construir botones de etapa para el cultivo seleccionado */
+    const stages = cropsData[selectedCrop] ?? [];
+    const wrap   = document.getElementById('stage-btns');
+    wrap.innerHTML = '';
+
+    for (const s of stages) {
+        const btn       = document.createElement('button');
+        btn.className   = 'btn-stage';
+        btn.textContent = stageDisplayName(selectedCrop, s);
+        btn.onclick     = () => onStageClick(s, btn);
+        wrap.appendChild(btn);
+    }
+
+    document.getElementById('stage-step').classList.remove('hidden');
+}
+
+async function onStageClick(stage, btnEl) {
+    selectedStage = stage;
+
+    /* Highlight del botón activo */
+    if (activeStageBtn) activeStageBtn.classList.remove('active');
+    btnEl.classList.add('active');
+    activeStageBtn = btnEl;
+
+    const data = await apiGetCropStage(selectedCrop, stage);
+    if (!data) { showToast('Sin datos para esta etapa.', 'error'); return; }
+
+    pendingStageData = data;
+
+    document.getElementById('sp-temp').textContent     = `${data.temp_target}°C`;
+    document.getElementById('sp-hum-air').textContent  = `${data.hum_air_target}%`;
+    document.getElementById('sp-hum-soil').textContent = `${data.hum_soil_target}%`;
+    document.getElementById('sp-led').textContent      = data.led_on ? 'Encendida' : 'Apagada';
+
+    /* Horario de luz */
+    const luzDesde = data.luz_desde ?? '—';
+    const luzHasta = data.luz_hasta ?? '—';
+    document.getElementById('sp-luz').textContent = `🕐 Luz: ${luzDesde} → ${luzHasta}`;
+
+    document.getElementById('sp-desc').textContent = data.description ?? '';
+
+    /* Botón eliminar: solo visible para "mis presets" */
+    document.getElementById('btn-delete-preset').classList.toggle(
+        'hidden', selectedCrop !== 'mis presets'
+    );
+
+    document.getElementById('setpoints-step').classList.remove('hidden');
+}
+
+async function applySetpoints() {
+    if (!selectedCrop || !selectedStage || !pendingStageData) return;
+
+    const btn       = document.getElementById('btn-apply');
+    btn.disabled    = true;
+    btn.textContent = 'Aplicando…';
+
+    try {
+        await apiActivateCropStage(selectedCrop, selectedStage);
+
+        /* Actualizar setpoints locales → cards y gráfico reflejan los nuevos objetivos */
+        setpoints = {
+            temp_target:     pendingStageData.temp_target,
+            hum_air_target:  pendingStageData.hum_air_target,
+            hum_soil_target: pendingStageData.hum_soil_target
+        };
+
+        showToast('✓ Setpoints aplicados — el ESP32 los recibirá en los próximos 30 segundos');
+        /* Forzar actualización de gráfico para que aparezca la línea de objetivo */
+        await refreshCharts();
+    } catch (err) {
+        showToast(`✗ Error al aplicar: ${err.message}`, 'error');
+    } finally {
+        btn.disabled    = false;
+        btn.textContent = '✓ Aplicar estos setpoints';
+    }
+}
+
+/* ================================================================
+   CICLOS DE POLLING
+================================================================ */
+async function refreshReadings() {
+    try {
+        const data    = await apiGetReadings(1);
+        const latest  = data[0];
+        lastReadingTs = latest.timestamp;
+
+        renderHeader(latest);
+        renderSensorCards(latest);
+        renderActuators(latest);
+
+        if (!USE_MOCK_DATA) {
+            document.getElementById('api-dot').className = 'api-dot ok';
+        }
+    } catch (err) {
+        console.error('[readings]', err);
+        if (!USE_MOCK_DATA) {
+            document.getElementById('api-dot').className = 'api-dot error';
+            ['val-temp', 'val-hum-air', 'val-hum-soil', 'val-air-ppm']
+                .forEach(id => { document.getElementById(id).textContent = '—'; });
+        }
+    }
+}
+
+async function refreshCharts() {
+    try {
+        const data = await apiGetReadings(100);
+        renderCharts(data);
+    } catch (err) {
+        console.error('[charts]', err);
+    }
+}
+
+async function refreshPhoto() {
+    try {
+        renderPhoto(await apiGetPhoto());
+    } catch (err) {
+        console.error('[photo]', err);
+    }
+}
+
+/* Llamado desde el botón "↺ Actualizar foto" */
+async function manualRefreshPhoto() {
+    await refreshPhoto();
+}
+
+/* ================================================================
+   INICIALIZACIÓN
+================================================================ */
+(async function init() {
+    /* Modo demo: mostrar banner amarillo */
+    if (USE_MOCK_DATA) {
+        document.getElementById('mock-banner').classList.remove('hidden');
+    } else {
+        /* Modo real: mostrar dot de conectividad */
+        document.getElementById('api-dot').classList.remove('hidden');
+    }
+
+    /* Inicializar gráficos (necesita canvas ya en el DOM) */
+    initCharts();
+
+    /* Estado inicial del toggle LED */
+    updateToggleStatus();
+
+    /* Primera carga completa en paralelo */
+    await Promise.all([
+        refreshReadings(),
+        refreshCharts(),
+        refreshPhoto(),
+        loadCrops()
+    ]);
+
+    /* Reloj "Última lectura: hace X segundos" */
+    startLastUpdateClock();
+
+    /* Timers de polling periódico */
+    setInterval(refreshReadings, REFRESH_READINGS_MS);
+    setInterval(refreshCharts,   REFRESH_CHARTS_MS);
+    setInterval(refreshPhoto,    REFRESH_PHOTO_MS);
+})();
+</script>
+</body>
+</html>

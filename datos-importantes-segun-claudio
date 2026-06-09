@@ -1,0 +1,11 @@
+IoT Endpoint:  a1eihkpfudq7d-ats.iot.us-east-1.amazonaws.com
+Thing Name:    cultivo-esp32
+S3 Bucket:     cultivo-fotos-493006
+Certificados:  ~/Projects/university/elinfo/
+               ├── AmazonRootCA1.pem
+               ├── device-certificate.pem.crt
+               └── private.pem.key
+
+API URL: https://ns1pav67l5.execute-api.us-east-1.amazonaws.com/prod
+
+http://cultivo-frontend-430717.s3-website-us-east-1.amazonaws.com/
